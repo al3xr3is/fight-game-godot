@@ -1,0 +1,44 @@
+class_name InputBuffer
+extends Resource
+
+## Armazena o histórico recente de inputs para detecção de comandos.
+
+const MAX_SIZE = 60 # 1 segundo a 60fps
+
+var history = [] # Array de dicionários {input: PlayerInput, relative_dir: int}
+
+func push(input: PlayerInput, facing: int) -> void:
+	var relative_dir = input.direction
+	history.push_front({"input": input, "relative_dir": relative_dir})
+	if history.size() > MAX_SIZE:
+		history.pop_back()
+
+func get_latest_direction() -> int:
+	if history.size() == 0: return Direction.Neutral
+	return history[0].relative_dir
+
+func check_sequence(sequence: Array, max_window: int) -> bool:
+	if history.size() < sequence.size(): return false
+	
+	var current_idx = 0
+	var history_idx = 0
+	
+	while history_idx < history.size() and history_idx < max_window:
+		if history[history_idx].relative_dir == sequence[current_idx]:
+			current_idx += 1
+			if current_idx == sequence.size(): return true
+		history_idx += 1
+		
+	return false
+
+func check_just_pressed(dirs: Array, window: int) -> bool:
+	if history.size() < 2: return false
+	
+	var max_idx = min(history.size() - 1, window)
+	for i in range(max_idx):
+		if history[i].relative_dir in dirs:
+			# Checa se no frame anterior (i+1 na história) a direção NÃO era uma das escolhidas
+			# Isso indica que acabou de ser pressionado nesta janela
+			if i + 1 < history.size() and not (history[i+1].relative_dir in dirs):
+				return true
+	return false

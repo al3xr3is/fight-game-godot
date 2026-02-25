@@ -1,0 +1,38 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/nodes/MainGame.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/background.jpg" id="2_bg"]
+[ext_resource type="PackedScene" path="res://src/nodes/PlayerNode.tscn" id="3_player"]
+
+
+[node name="MainGame" type="Node2D"]
+script = ExtResource("1_script")
+
+[node name="Background" type="Sprite2D" parent="."]
+position = Vector2(640, 360)
+texture = ExtResource("2_bg")
+
+[node name="Stage" type="Node2D" parent="."]
+
+[node name="P1" parent="Stage" instance=ExtResource("3_player")]
+position = Vector2(400, 600)
+
+[node name="P2" parent="Stage" instance=ExtResource("3_player")]
+position = Vector2(880, 600)
+
+[node name="UI" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Instructions" type="Label" parent="UI"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 400.0
+offset_bottom = 100.0
+text = "P1: WASD + F,G,H
+P2: Setas + J,K,L"
