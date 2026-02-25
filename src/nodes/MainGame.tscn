@@ -1,26 +1,26 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://bxpk2lg6pnje1"]
 
-[ext_resource type="Script" path="res://src/nodes/MainGame.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/background.jpg" id="2_bg"]
+[ext_resource type="Script" uid="uid://co12dayyruo2f" path="res://src/nodes/MainGame.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://dgd6sr5sm48ro" path="res://assets/background.jpg" id="2_bg"]
 [ext_resource type="PackedScene" path="res://src/nodes/PlayerNode.tscn" id="3_player"]
 
-
-[node name="MainGame" type="Node2D"]
+[node name="MainGame" type="Node2D" unique_id=381842849]
 script = ExtResource("1_script")
 
-[node name="Background" type="Sprite2D" parent="."]
+[node name="Background" type="Sprite2D" parent="." unique_id=437523276]
 position = Vector2(640, 360)
 texture = ExtResource("2_bg")
 
-[node name="Stage" type="Node2D" parent="."]
+[node name="Stage" type="Node2D" parent="." unique_id=1737806675]
 
-[node name="P1" parent="Stage" instance=ExtResource("3_player")]
+[node name="P1" parent="Stage" unique_id=366304285 instance=ExtResource("3_player")]
 position = Vector2(400, 600)
 
-[node name="P2" parent="Stage" instance=ExtResource("3_player")]
+[node name="P2" parent="Stage" unique_id=1264957620 instance=ExtResource("3_player")]
 position = Vector2(880, 600)
 
-[node name="UI" type="Control" parent="."]
+[node name="UI" type="Control" parent="." unique_id=859320023]
+visible = false
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -28,7 +28,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Instructions" type="Label" parent="UI"]
+[node name="Instructions" type="Label" parent="UI" unique_id=454901546]
 layout_mode = 0
 offset_left = 20.0
 offset_top = 20.0

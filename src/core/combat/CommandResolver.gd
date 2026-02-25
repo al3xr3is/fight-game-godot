@@ -27,15 +27,13 @@ static func _check_command(move_name: String, player: PlayerState) -> bool:
 	var buffer = player.input_buffer
 	if not buffer: return false
 	
-	# TODO: Especiais serão adaptados depois
-	match move_name:
-		"HADOUKEN": return CommandDetector.hadouken(buffer)
-		"TATSUMAKI": return CommandDetector.tatsumaki_senpuukyaku(buffer)
+	# Movimentos base (PUNCH e KICK) vão ser lidos pela duração do hold
 	
 	var punch_hold = CommandDetector.punch(buffer)
 	var kick_hold = CommandDetector.kick(buffer)
+	var throw_hold = CommandDetector.throw_attempt(buffer)
 	
-	if punch_hold == 0 and kick_hold == 0:
+	if punch_hold == 0 and kick_hold == 0 and throw_hold == 0:
 		return false
 		
 	var desired_strength = ""
@@ -45,7 +43,13 @@ static func _check_command(move_name: String, player: PlayerState) -> bool:
 	var quality = "NORMAL"
 	var charge_val = punch_hold if punch_hold > 0 else kick_hold
 	
-	if punch_hold > 0:
+	if throw_hold > 0:
+		desired_strength = "STRONG" # Throws base são sempre fortes
+		# Zera punch e kick individuais se for um agarrão
+		punch_hold = 0
+		kick_hold = 0
+		charge_val = throw_hold
+	elif punch_hold > 0:
 		is_punch = true
 		if punch_hold > 15: desired_strength = "STRONG"
 		elif punch_hold >= 8: desired_strength = "MEDIUM"
@@ -69,7 +73,16 @@ static func _check_command(move_name: String, player: PlayerState) -> bool:
 			elif charge_val <= 18 or charge_val >= 30: quality = "GLANCING"
 		
 	var desired_state = "STAND"
-	if player.action_state == PlayerActionState.Crouching: desired_state = "CROUCH"
+	
+	if throw_hold > 0:
+		if buffer.get_latest_direction() == Direction.Back:
+			desired_state = "BACKTHROW"
+		else:
+			desired_state = "THROW"
+	elif is_punch and CommandDetector.hadouken(buffer):
+		desired_state = "HADOUKEN"
+	elif player.action_state == PlayerActionState.Crouching or (player.action_state == PlayerActionState.Charging and buffer.get_latest_direction() in [Direction.Down, Direction.DownForward, Direction.DownBack]):
+		desired_state = "CROUCH"
 	elif player.action_state == PlayerActionState.Jumping: desired_state = "JUMP"
 	elif player.action_state == PlayerActionState.Running: desired_state = "RUN"
 	elif player.action_state == PlayerActionState.DashingForward: desired_state = "DASHFWD"
@@ -90,6 +103,13 @@ static func _check_command(move_name: String, player: PlayerState) -> bool:
 			pass
 		else:
 			return false
+			
+	if desired_state in ["THROW", "BACKTHROW"] and move_type == "PUNCH":
+		# Throws validam seu próprio move_type e sempre requerem STRONG
+		if desired_strength == move_strength:
+			player.current_attack_strength = desired_strength
+			player.current_attack_quality = "NORMAL"
+			return true
 			
 	if (is_punch and move_type == "PUNCH") or (is_kick and move_type == "KICK"):
 		if desired_strength == move_strength:

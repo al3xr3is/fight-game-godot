@@ -23,6 +23,7 @@ var input_buffer = null
 @export var charging_button: String = "" # "punch", "kick", "special"
 @export var current_punch_charge: int = 0
 @export var current_kick_charge: int = 0
+@export var spawn_projectile_request: Resource = null
 
 var current_move = null 
 var previous_input = null 
@@ -37,6 +38,7 @@ var last_input = null
 @export var is_perfect_block: bool = false
 @export var is_attack_active: bool = false
 @export var combo_count: int = 0
+@export var is_wall_bouncing: bool = false
 @export var chain_combos: int = 0
 @export var current_attack_strength: String = ""
 @export var current_attack_quality: String = "NORMAL" # NORMAL, PERFECT, GLANCING

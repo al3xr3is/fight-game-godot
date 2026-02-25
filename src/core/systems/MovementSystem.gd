@@ -30,7 +30,8 @@ static func apply_horizontal(player: PlayerState, input: PlayerInput) -> void:
 			elif player.velocity_x < 0:
 				player.velocity_x = FixedMath.add(player.velocity_x, GROUND_FRICTION())
 				if player.velocity_x > 0: player.velocity_x = 0
-		player.x = FixedMath.add(player.x, player.velocity_x)
+		# A posição x será atualizada localmente antes do early return
+		_apply_velocity_and_clamp(player)
 		return
 
 	if player.action_state == PlayerActionState.DashingBack:
@@ -46,21 +47,25 @@ static func apply_horizontal(player: PlayerState, input: PlayerInput) -> void:
 				player.velocity_x = FixedMath.add(player.velocity_x, GROUND_FRICTION())
 				if player.velocity_x > 0: player.velocity_x = 0
 				
-		player.x = FixedMath.add(player.x, player.velocity_x)
+				
+		# A posição x será atualizada localmente antes do early return
+		_apply_velocity_and_clamp(player)
 		return
 
 	if player.action_state == PlayerActionState.Running:
 		# Aceleração até a velocidade máxima da corrida
-		var target_speed = player.run_max_speed if player.facing == 1 else -player.run_max_speed
+		var run_accel = FixedMath.to_fixed(0.8)
+		var run_max = FixedMath.to_fixed(9.0)
+		var target_speed = run_max if player.facing == 1 else -run_max
 		
 		if target_speed > 0:
-			player.velocity_x = FixedMath.add(player.velocity_x, player.run_accel)
+			player.velocity_x = FixedMath.add(player.velocity_x, run_accel)
 			if player.velocity_x > target_speed: player.velocity_x = target_speed
 		else:
-			player.velocity_x = FixedMath.sub(player.velocity_x, player.run_accel)
+			player.velocity_x = FixedMath.sub(player.velocity_x, run_accel)
 			if player.velocity_x < target_speed: player.velocity_x = target_speed
 			
-		player.x = FixedMath.add(player.x, player.velocity_x)
+		_apply_velocity_and_clamp(player)
 		return
 		
 	if player.action_state == PlayerActionState.RunStop:
@@ -72,7 +77,7 @@ static func apply_horizontal(player: PlayerState, input: PlayerInput) -> void:
 			player.velocity_x = FixedMath.add(player.velocity_x, GROUND_FRICTION())
 			if player.velocity_x > 0: player.velocity_x = 0
 			
-		player.x = FixedMath.add(player.x, player.velocity_x)
+		_apply_velocity_and_clamp(player)
 		return
 
 	if player.action_state == PlayerActionState.KnockedDown:
@@ -84,7 +89,7 @@ static func apply_horizontal(player: PlayerState, input: PlayerInput) -> void:
 			elif player.velocity_x < 0:
 				player.velocity_x = FixedMath.add(player.velocity_x, GROUND_FRICTION())
 				if player.velocity_x > 0: player.velocity_x = 0
-		player.x = FixedMath.add(player.x, player.velocity_x)
+		_apply_velocity_and_clamp(player)
 		return
 		
 	if player.action_state == PlayerActionState.Wakeup:
@@ -137,7 +142,45 @@ static func apply_horizontal(player: PlayerState, input: PlayerInput) -> void:
 		# No ar, a velocidade horizontal é constante baseada no momento do pulo
 		player.velocity_x = player.jump_velocity_x
 
+	_apply_velocity_and_clamp(player)
+
+static func _apply_velocity_and_clamp(player: PlayerState) -> void:
 	player.x = FixedMath.add(player.x, player.velocity_x)
+	
+	# Clamp Stage Boundaries (Paredes Lógicas: 60px à esquerda, 1220px à direita)
+	var left_wall = FixedMath.to_fixed(60.0)
+	var right_wall = FixedMath.to_fixed(1220.0)
+	
+	if player.x < left_wall:
+		player.x = left_wall
+		if player.is_wall_bouncing:
+			_trigger_wall_bounce(player, 1) # Wall bounce para a direita
+		else:
+			player.velocity_x = 0
+	elif player.x > right_wall:
+		player.x = right_wall
+		if player.is_wall_bouncing:
+			_trigger_wall_bounce(player, -1) # Wall bounce para a esquerda
+		else:
+			player.velocity_x = 0
+
+static func _trigger_wall_bounce(player: PlayerState, direction: int) -> void:
+	player.is_wall_bouncing = false
+	
+	# Retém a força do knockback (aprox 70%) e inverte a direção
+	var bounce_speed = FixedMath.to_fixed(10.0) # hardcode bounce velocity for visibility
+	player.velocity_x = bounce_speed if direction == 1 else -bounce_speed
+	
+	# Joga o personagem pra cima
+	player.velocity_y = FixedMath.to_fixed(-10.0)
+	player.is_on_ground = false
+	
+	# Aumenta consideravelmente o tempo de atordoamento para permitir combos de rebote
+	player.hitstun_frames += 40
+	player.combo_count += 1 # Conta extra pro visual do combo
+	
+	# Define a velocidade de pulo para a inércia aérea
+	player.jump_velocity_x = player.velocity_x
 
 static func apply_gravity(player: PlayerState) -> void:
 	if player.is_on_ground: return

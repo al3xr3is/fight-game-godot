@@ -22,11 +22,22 @@ func check_sequence(sequence: Array, max_window: int) -> bool:
 	
 	var current_idx = 0
 	var history_idx = 0
+	var last_seen_dir = -1
 	
 	while history_idx < history.size() and history_idx < max_window:
-		if history[history_idx].relative_dir == sequence[current_idx]:
+		var dir = history[history_idx].relative_dir
+		
+		# Ignora frames seguidos com a mesma direção exata (Holding)
+		if dir == last_seen_dir:
+			history_idx += 1
+			continue
+			
+		last_seen_dir = dir
+		
+		if dir == sequence[current_idx]:
 			current_idx += 1
 			if current_idx == sequence.size(): return true
+			
 		history_idx += 1
 		
 	return false

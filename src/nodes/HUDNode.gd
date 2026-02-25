@@ -22,7 +22,7 @@ func _draw():
 func _draw_combo_counters():
 	var screen_w = 1280.0
 	var margin_top = 180.0 # Abaixo das barras de vida
-	var margin_side = 50.0
+	var margin_side = 400.0
 	var font = ThemeDB.fallback_font
 	
 	var p1 = game_state.players[0]
@@ -176,9 +176,9 @@ func _draw_health_bars():
 
 func _draw_debug_stats():
 	var screen_w = 1280.0
-	var box_y = 100.0
+	var box_y = 140.0
 	var box_w = 280.0
-	var box_h = 160.0
+	var box_h = 190.0
 	var margin_side = 50.0
 	
 	var font = ThemeDB.fallback_font
@@ -220,6 +220,18 @@ func _draw_debug_stats():
 		for line in lines:
 			draw_string(font, Vector2(box_x + 10, text_y), line, HorizontalAlignment.HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 			text_y += 20
+			
+		# Renderiza Frame Advantage colorido ao final
+		var adv_str = "ADV: 0"
+		var adv_color = Color.WHITE
+		if p.frame_advantage > 0:
+			adv_str = "ADV: +%d" % p.frame_advantage
+			adv_color = Color(0.2, 0.8, 1.0) # Azul
+		elif p.frame_advantage < 0:
+			adv_str = "PUNISH: %d" % p.frame_advantage
+			adv_color = Color(1.0, 0.2, 0.2) # Vermelho
+			
+		draw_string(font, Vector2(box_x + 10, text_y), adv_str, HorizontalAlignment.HORIZONTAL_ALIGNMENT_LEFT, -1, 14, adv_color)
 
 func _dir_to_string(dir: int) -> String:
 	match dir:

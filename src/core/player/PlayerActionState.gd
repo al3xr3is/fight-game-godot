@@ -16,5 +16,6 @@ enum {
 	KnockedDown,
 	Wakeup,
 	Parry,
-	Dizzy
+	Dizzy,
+	Taunt
 }

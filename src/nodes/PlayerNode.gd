@@ -57,6 +57,7 @@ func update_from_state(state: PlayerState):
 			elif charge >= 8: label.text = "WINDUP MEDIUM"
 			else: label.text = "WINDUP LIGHT"
 		PlayerActionState.Dizzy: label.text = "STUNNED!"
+		PlayerActionState.Taunt: label.text = "T-BAG!"
 		_: label.text = str(state.action_state)
 
 	# Cor baseada em ID ou Estado Crítico

@@ -5,6 +5,7 @@ extends Node2D
 @onready var simulator = GameSimulator.new()
 
 var game_state: GameState
+var projectile_drawer: Node2D
 
 func _ready():
 	game_state = GameState.new()
@@ -28,6 +29,14 @@ func _ready():
 	
 	var canvas = CanvasLayer.new()
 	canvas.add_child(hud)
+	
+	projectile_drawer = Node2D.new()
+	projectile_drawer.set_script(load("res://src/nodes/ProjectileDrawer.gd"))
+	projectile_drawer.game_state = game_state
+	# Z-index alto para ficar sobre os lutadores e cenário
+	projectile_drawer.z_index = 100 
+	add_child(projectile_drawer)
+	
 	add_child(canvas)
 	
 	# Sincroniza visual inicial
@@ -43,12 +52,18 @@ func _physics_process(_delta):
 	# Avança a simulação
 	simulator.simulate(game_state, inputs)
 	
+	if game_state.round_result != GameState.RoundResult.Ongoing:
+		get_tree().reload_current_scene()
+		return
+	
 	# Sincroniza visual
 	_update_visuals()
 
 func _update_visuals():
 	player1_node.update_from_state(game_state.players[0])
 	player2_node.update_from_state(game_state.players[1])
+	if projectile_drawer:
+		projectile_drawer.queue_redraw()
 
 func _get_player_input(id: int, facing: int) -> PlayerInput:
 	var pi = PlayerInput.new()

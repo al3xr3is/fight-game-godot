@@ -12,6 +12,7 @@ enum RoundResult {
 
 @export var frame: int = 0
 @export var players: Array[PlayerState] = []
+@export var projectiles: Array[ProjectileState] = []
 @export var hitstop_frames: int = 0
 @export var round_result: int = RoundResult.Ongoing
 

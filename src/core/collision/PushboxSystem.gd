@@ -59,7 +59,7 @@ static func _apply_tackle(attacker: PlayerState, defender: PlayerState, state: G
 	if not defender.is_on_ground: return # So tackle se estiver no chao
 	
 	var defense = CollisionSystem.evaluate_defense(defender, "MID")
-	var push_force = FixedMath.to_fixed(3.0)
+	var push_force = FixedMath.to_fixed(10.0) # Aumentado de 3.0 para 10.0 pra jogar bem mais longe
 	
 	if defense == CollisionSystem.DefenseType.Parry:
 		# Defensor fez Parry no encontrão
@@ -103,8 +103,10 @@ static func _apply_tackle(attacker: PlayerState, defender: PlayerState, state: G
 		defender.velocity_y = FixedMath.to_fixed(-4.0)
 		defender.is_on_ground = false
 		defender.velocity_x = push_force if attacker.facing == 1 else -push_force
+		defender.jump_velocity_x = defender.velocity_x
 		
 		PlayerStateMachine._change_state(defender, PlayerActionState.KnockedDown)
 		
-		# Atacante sofre um ligeirissimo recoil
+		# Atacante sofre um ligeirissimo recoil e para de correr
 		attacker.velocity_x = -FixedMath.to_fixed(1.0) if attacker.facing == 1 else FixedMath.to_fixed(1.0)
+		PlayerStateMachine._change_state(attacker, PlayerActionState.RunStop)

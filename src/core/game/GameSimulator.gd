@@ -38,11 +38,40 @@ func simulate(state: GameState, inputs: Array) -> void:
 			if p.stun_decay_timer > 0: 
 				p.stun_decay_timer -= 1
 			elif p.stun_meter > 0:
-				p.stun_meter = max(p.stun_meter - 2, 0)
+				p.stun_meter = max(p.stun_meter - 4, 0)
 
 	# Atualiza lógica, estados e física
 	PlayerStateMachine.update(p1, inputs[0], p2)
 	PlayerStateMachine.update(p2, inputs[1], p1)
+	
+	for i in [0, 1]:
+		var p = state.players[i]
+		if p.spawn_projectile_request:
+			var move = p.spawn_projectile_request
+			var proj = ProjectileState.new()
+			proj.owner_id = i
+			
+			# Lógica de offset relativa ao pivot do chão do POC
+			var offset_x = FixedMath.to_fixed(80.0) * p.facing
+			var offset_y = FixedMath.to_fixed(-120.0)
+			proj.x = p.x + offset_x
+			proj.y = p.y + offset_y
+			proj.velocity_x = move.projectile_speed_x * p.facing
+			
+			# Usa a primeira hitbox do move como base
+			if move.hitboxes.size() > 0:
+				var hb = move.hitboxes[0]
+				proj.active_hitbox = Rect2i(0, 0, hb.size.x, hb.size.y)
+			else:
+				proj.active_hitbox = Rect2i(0, 0, 50, 50)
+				
+			proj.name = move.projectile_name
+			proj.facing = p.facing
+			proj.active = true
+			
+			# Limpa request e adiciona
+			state.projectiles.append(proj)
+			p.spawn_projectile_request = null
 
 	MovementSystem.update(p1, inputs[0])
 	MovementSystem.update(p2, inputs[1])
@@ -53,7 +82,10 @@ func simulate(state: GameState, inputs: Array) -> void:
 	_update_boxes(p1)
 	_update_boxes(p2)
 
-	# Resolve colisões
+	# Resolve movimentação de projéteis e suas colisões
+	ProjectileManager.update(state)
+	
+	# Resolve colisões de personagens
 	PushboxSystem.resolve(state)
 	CollisionSystem.resolve(state)
 

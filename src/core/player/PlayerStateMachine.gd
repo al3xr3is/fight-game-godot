@@ -66,6 +66,7 @@ static func update(player: PlayerState, input: PlayerInput, opponent: PlayerStat
 		PlayerActionState.Blocking: _handle_blocking(player, input)
 		PlayerActionState.Parry: _handle_parry(player)
 		PlayerActionState.Dizzy: _handle_dizzy(player)
+		PlayerActionState.Taunt: _handle_taunt(player)
 
 static func _is_under_attack(player: PlayerState, opponent: PlayerState) -> bool:
 	if opponent.action_state != PlayerActionState.Attacking: return false
@@ -75,7 +76,7 @@ static func _is_under_attack(player: PlayerState, opponent: PlayerState) -> bool
 static func _try_attack(player: PlayerState, allowed_cancels: Array = []) -> bool:
 	var move = CommandResolver.resolve_move(MoveRegistry.get_moves(), player, allowed_cancels)
 	if move:
-		var cost = 100
+		var cost = 200 # Aumentado de 100 para 200 para evitar spam excessivo de golpes fracos
 		if "MEDIUM" in move.name: cost = 250
 		elif "STRONG" in move.name: cost = 400
 		
@@ -116,14 +117,6 @@ static func _handle_idle(player: PlayerState, input: PlayerInput) -> void:
 		_start_jump(player, input)
 		return
 
-	if CommandDetector.run_forward(player.input_buffer) and player.exhaust_movement_frames <= 0:
-		player.stamina_movement -= 300
-		if player.stamina_movement <= 0:
-			player.stamina_movement = 0
-			player.exhaust_movement_frames = 120
-		_change_state(player, PlayerActionState.Running)
-		return
-
 	if CommandDetector.dash_forward(player.input_buffer) and player.exhaust_movement_frames <= 0:
 		player.stamina_movement -= 300
 		if player.stamina_movement <= 0:
@@ -148,6 +141,10 @@ static func _handle_idle(player: PlayerState, input: PlayerInput) -> void:
 		_change_state(player, PlayerActionState.Crouching)
 
 static func _handle_crouching(player: PlayerState, input: PlayerInput) -> void:
+	if CommandDetector.tbag(player.input_buffer):
+		_change_state(player, PlayerActionState.Taunt)
+		return
+		
 	if player.current_punch_charge == 1 or player.current_kick_charge == 1:
 		player.charging_button = "punch" if player.current_punch_charge == 1 else "kick"
 		_change_state(player, PlayerActionState.Charging, true)
@@ -270,17 +267,13 @@ static func _handle_dashing_forward(player: PlayerState, input: PlayerInput) -> 
 		_start_jump(player, input)
 		return
 		
-	# Técnica Avançada: Cancelamento de Dash pra Corrida (Skip de Aceleração)
-	var is_forward = false
-	var dir = input.direction
-	if dir in [Direction.Forward, Direction.DownForward]:
-		is_forward = true
-		
-	# A partir do frame 8 (quase no final do avanço ativo), se o jogador estiver
+	# Ao chegar no final do avanço ativo (frame 12), se o jogador estiver
 	# segurando o direcional, cancela a recuperação do dash direto pra corrida contínua
-	if player.frame_in_state >= 8 and is_forward:
-		_change_state(player, PlayerActionState.Running)
-		return
+	if player.frame_in_state == 12:
+		var dir = input.direction
+		if dir in [Direction.Forward, Direction.DownForward]:
+			_change_state(player, PlayerActionState.Running)
+			return
 		
 	var total_frames = 18 # 12 active + 6 recovery
 	if player.frame_in_state >= total_frames:
@@ -308,6 +301,11 @@ static func _handle_attack(player: PlayerState, opponent: PlayerState) -> void:
 
 	# Controla a injeção de Hitboxes com base nos Active Frames
 	player.active_hitboxes.clear()
+	
+	if player.frame_in_state == move.startup:
+		if move.spawn_projectile:
+			player.spawn_projectile_request = move
+			
 	if player.frame_in_state >= move.startup and player.frame_in_state < (move.startup + move.active):
 		# O ataque ainda não acertou ou tem hits multiplos permitidos (vamos simplificar que só bate uma vez por state)
 		# Só gera a hitbox se a flag last_attack_hit for falsa
@@ -428,9 +426,20 @@ static func _change_state(player: PlayerState, new_state: int, keep_charge: bool
 	player.is_attack_active = false
 	player.last_attack_hit = false
 	player.last_attack_blocked = false
+	player.is_wall_bouncing = false
 	player.quick_stand = false
 	if new_state == PlayerActionState.Idle:
 		player.chain_combos = 0
 	if not keep_charge and new_state != PlayerActionState.Charging:
 		player.charge_frames = 0
 		player.charging_button = ""
+
+static func _handle_taunt(player: PlayerState) -> void:
+	# T-Bag (Taunt) dura 30 frames
+	if player.frame_in_state < 30:
+		# Recuperação sutil de stamina durante o T-Bag para recompensar a audácia
+		player.stamina_movement = int(min(player.stamina_movement + 5, 1000))
+		player.stamina_attack = int(min(player.stamina_attack + 5, 1000))
+		player.stamina_defense = int(min(player.stamina_defense + 5, 1000))
+	else:
+		_change_state(player, PlayerActionState.Idle)
