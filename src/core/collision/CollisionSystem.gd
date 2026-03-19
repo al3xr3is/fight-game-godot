@@ -256,7 +256,8 @@ static func _resolve_hitboxes(hitboxes: Array[Rect2i], defender: PlayerState, at
 				
 				# Scaling de Combo (Dano reduz a cada hit, minimo 20%)
 				var combo_scaling = max(1.0 - (defender.combo_count - 1) * 0.2, 0.2)
-				var final_dmg = int(15.0 * dmg_mod * combo_scaling)
+				var base_dmg = float(attacker.current_move.damage)
+				var final_dmg = int(base_dmg * dmg_mod * combo_scaling)
 				defender.health -= final_dmg
 				
 				state.hitstop_frames = 12

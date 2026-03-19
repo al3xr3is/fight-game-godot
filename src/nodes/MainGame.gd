@@ -55,15 +55,19 @@ func _ready():
 	else:
 		p2_id = multiplayer.get_unique_id()
 			
+	var is_offline = multiplayer.get_peers().is_empty()
+	
 	p1_input_node = PlayerNetworkInput.new()
 	p1_input_node.name = "P1Input"
 	p1_input_node.set_multiplayer_authority(1)
+	p1_input_node.input_prefix = "p1_" if is_offline else ("p1_" if p1_input_node.get_multiplayer_authority() == multiplayer.get_unique_id() else "p2_")
 	p1_input_node.add_to_group("network_sync")
 	add_child(p1_input_node)
 
 	p2_input_node = PlayerNetworkInput.new()
 	p2_input_node.name = "P2Input"
 	p2_input_node.set_multiplayer_authority(p2_id)
+	p2_input_node.input_prefix = "p2_" if is_offline else ("p1_" if p2_input_node.get_multiplayer_authority() == multiplayer.get_unique_id() else "p2_")
 	p2_input_node.add_to_group("network_sync")
 	add_child(p2_input_node)
 	

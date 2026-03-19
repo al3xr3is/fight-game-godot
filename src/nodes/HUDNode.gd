@@ -20,7 +20,7 @@ func _draw():
 	_draw_debug_stats()
 
 func _draw_combo_counters():
-	var screen_w = size.x
+	var screen_w = get_viewport().get_visible_rect().size.x
 	var margin_top = 180.0 # Abaixo das barras de vida
 	var margin_side = 400.0
 	var font = ThemeDB.fallback_font
@@ -65,7 +65,7 @@ func _draw_combo_counters():
 		draw_string(font, text_pos, text_str, HorizontalAlignment.HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(1.0, 0.8, 0.2))
 
 func _draw_stun_bars():
-	var screen_w = size.x
+	var screen_w = get_viewport().get_visible_rect().size.x
 	var margin_top = 85.0 # Entre vida e staminas
 	var margin_side = 50.0
 	var bar_w = 450.0
@@ -94,7 +94,7 @@ func _draw_stun_bars():
 			draw_rect(Rect2(start_x, margin_top, fill_w, bar_h), fill_color)
 
 func _draw_stamina_bars():
-	var screen_w = size.x
+	var screen_w = get_viewport().get_visible_rect().size.x
 	var margin_top = 95.0 # Abaixo das barras de stun
 	var margin_side = 50.0
 	var bar_w = 140.0
@@ -140,7 +140,7 @@ func _draw_stamina_bars():
 			draw_rect(Rect2(x, margin_top, bar_w, bar_h), border_color, false, 2.0)
 
 func _draw_health_bars():
-	var screen_w = size.x
+	var screen_w = get_viewport().get_visible_rect().size.x
 	var margin_top = 40.0
 	var margin_side = 50.0
 	var bar_w = 450.0
