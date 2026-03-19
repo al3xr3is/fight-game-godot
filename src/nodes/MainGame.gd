@@ -6,6 +6,8 @@ extends Node2D
 
 var game_state: GameState
 var projectile_drawer: Node2D
+var p1_input_node: PlayerNetworkInput
+var p2_input_node: PlayerNetworkInput
 
 func _ready():
 	game_state = GameState.new()
@@ -21,6 +23,8 @@ func _ready():
 	
 	player1_node.player_id = 0
 	player2_node.player_id = 1
+	
+	add_to_group("network_sync")
 	
 	# Instancia o HUD de Debug / Vida
 	var hud_script = load("res://src/nodes/HUDNode.gd")
@@ -41,22 +45,55 @@ func _ready():
 	
 	# Sincroniza visual inicial
 	_update_visuals()
-
-func _physics_process(_delta):
-	# Captura de inputs (Simplificado para o POC)
-	var inputs = [
-		_get_player_input(0, game_state.players[0].facing),
-		_get_player_input(1, game_state.players[1].facing)
-	]
 	
-	# Avança a simulação
-	simulator.simulate(game_state, inputs)
+	# Nodes de Input customizados para contornar single-authority de Rollback
+	var p2_id = 1
+	if multiplayer.is_server():
+		var remote_peers = SyncManager.get_player_peer_ids()
+		if remote_peers.size() > 0:
+			p2_id = remote_peers[0]
+	else:
+		p2_id = multiplayer.get_unique_id()
+			
+	p1_input_node = PlayerNetworkInput.new()
+	p1_input_node.name = "P1Input"
+	p1_input_node.set_multiplayer_authority(1)
+	p1_input_node.add_to_group("network_sync")
+	add_child(p1_input_node)
+
+	p2_input_node = PlayerNetworkInput.new()
+	p2_input_node.name = "P2Input"
+	p2_input_node.set_multiplayer_authority(p2_id)
+	p2_input_node.add_to_group("network_sync")
+	add_child(p2_input_node)
+	
+	if multiplayer.is_server():
+		SyncManager.start()
+
+func _network_process(_input: Dictionary) -> void:
+	var pi1 = PlayerInput.new()
+	var pi2 = PlayerInput.new()
+	
+	var in1 = p1_input_node.current_input
+	var in2 = p2_input_node.current_input
+	
+	pi1.direction = _get_relative_direction(in1, game_state.players[0].facing)
+	pi1.punch = in1.get("punch", false)
+	pi1.kick = in1.get("kick", false)
+	pi1.special = in1.get("special", false)
+	
+	pi2.direction = _get_relative_direction(in2, game_state.players[1].facing)
+	pi2.punch = in2.get("punch", false)
+	pi2.kick = in2.get("kick", false)
+	pi2.special = in2.get("special", false)
+	
+	var inputs_arr = [pi1, pi2]
+	simulator.simulate(game_state, inputs_arr)
 	
 	if game_state.round_result != GameState.RoundResult.Ongoing:
 		get_tree().reload_current_scene()
 		return
 	
-	# Sincroniza visual
 	_update_visuals()
 
 func _update_visuals():
@@ -65,34 +102,28 @@ func _update_visuals():
 	if projectile_drawer:
 		projectile_drawer.queue_redraw()
 
-func _get_player_input(id: int, facing: int) -> PlayerInput:
-	var pi = PlayerInput.new()
-	var prefix = "p1_" if id == 0 else "p2_"
+func _save_state() -> Dictionary:
+	return game_state.to_dict()
+
+func _load_state(state: Dictionary) -> void:
+	game_state.from_dict(state)
+	_update_visuals()
+
+func _get_relative_direction(in_dict: Dictionary, facing: int) -> int:
+	var left = in_dict.get("left", false)
+	var right = in_dict.get("right", false)
+	var up = in_dict.get("up", false)
+	var down = in_dict.get("down", false)
 	
-	# Direções globais
-	var left = Input.is_action_pressed(prefix + "left")
-	var right = Input.is_action_pressed(prefix + "right")
-	var up = Input.is_action_pressed(prefix + "up")
-	var down = Input.is_action_pressed(prefix + "down")
-	
-	# Determina fwd (frente) e bck (trás) com base no facing
 	var fwd = right if facing == 1 else left
 	var bck = left if facing == 1 else right
 	
-	# Lógica básica de direção relativa
-	if up and bck: pi.direction = Direction.UpBack
-	elif up and fwd: pi.direction = Direction.UpForward
-	elif up: pi.direction = Direction.Up
-	elif down and bck: pi.direction = Direction.DownBack
-	elif down and fwd: pi.direction = Direction.DownForward
-	elif down: pi.direction = Direction.Down
-	elif bck: pi.direction = Direction.Back
-	elif fwd: pi.direction = Direction.Forward
-	else: pi.direction = Direction.Neutral
-	
-	# Botões
-	pi.punch = Input.is_action_pressed(prefix + "punch")
-	pi.kick = Input.is_action_pressed(prefix + "kick")
-	pi.special = Input.is_action_pressed(prefix + "special")
-	
-	return pi
+	if up and bck: return Direction.UpBack
+	if up and fwd: return Direction.UpForward
+	if up: return Direction.Up
+	if down and bck: return Direction.DownBack
+	if down and fwd: return Direction.DownForward
+	if down: return Direction.Down
+	if bck: return Direction.Back
+	if fwd: return Direction.Forward
+	return Direction.Neutral

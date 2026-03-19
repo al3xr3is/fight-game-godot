@@ -78,15 +78,14 @@ func update_from_state(state: PlayerState):
 func _draw():
 	if not current_state: return
 	
-	# Como o nó já está na posição x,y do jogador, as boxes (que vêm com posições globais)
-	# precisam ser offsetadas por essa mesma posição para desenharem no lugar certo.
 	var offset = Vector2(FixedMath.to_float(current_state.x), FixedMath.to_float(current_state.y))
 	
-	# Pushbox (Azul) - Trata colisão entre corpos
+	# Pushbox - Distinta por Player (P1: Cyan, P2: Magenta)
 	var pb = current_state.pushbox
 	var pb_rect = Rect2(FixedMath.to_float(pb.position.x) - offset.x, FixedMath.to_float(pb.position.y) - offset.y, FixedMath.to_float(pb.size.x), FixedMath.to_float(pb.size.y))
-	draw_rect(pb_rect, Color(0, 0, 1, 0.2))
-	draw_rect(pb_rect, Color(0, 0, 1, 0.8), false, 2.0)
+	var p_color = Color(0, 1, 1) if player_id == 0 else Color(1, 0, 1)
+	draw_rect(pb_rect, Color(p_color.r, p_color.g, p_color.b, 0.15))
+	draw_rect(pb_rect, Color(p_color.r, p_color.g, p_color.b, 0.8), false, 2.0)
 	
 	# Hurtbox (Verde) - Onde o jogador pode tomar dano
 	var hb = current_state.hurtbox
@@ -94,11 +93,31 @@ func _draw():
 	draw_rect(hb_rect, Color(0, 1, 0, 0.2))
 	draw_rect(hb_rect, Color(0, 1, 0, 0.8), false, 2.0)
 	
-	# Hitboxes (Vermelho) - Onde o jogador causa dano
+	# Hitboxes (Vermelho) - Com 'X' central para precisão visual
 	for hitb in current_state.active_hitboxes:
 		var hit_rect = Rect2(FixedMath.to_float(hitb.position.x) - offset.x, FixedMath.to_float(hitb.position.y) - offset.y, FixedMath.to_float(hitb.size.x), FixedMath.to_float(hitb.size.y))
 		draw_rect(hit_rect, Color(1, 0, 0, 0.4))
 		draw_rect(hit_rect, Color(1, 0, 0, 0.9), false, 2.0)
+		var cx = hit_rect.position.x + hit_rect.size.x / 2.0
+		var cy = hit_rect.position.y + hit_rect.size.y / 2.0
+		draw_line(Vector2(cx-5, cy-5), Vector2(cx+5, cy+5), Color(1,0,0,0.8), 2.0)
+		draw_line(Vector2(cx-5, cy+5), Vector2(cx+5, cy-5), Color(1,0,0,0.8), 2.0)
+
+	# --- FACING INDICATOR (Seta Visual) ---
+	var center_x = FixedMath.to_float(pb.position.x) - offset.x + FixedMath.to_float(pb.size.x) / 2.0
+	var head_y = FixedMath.to_float(hb.position.y) - offset.y - 20.0
+	var arrow_len = 60.0
+	var tip_x = center_x + (current_state.facing * arrow_len)
+	
+	var arrow_color = Color(1, 1, 0, 0.9) # Amarelo por padrão
+	if current_state.action_state in [PlayerActionState.DashingForward, PlayerActionState.Running]:
+		arrow_color = Color(1, 0.4, 0, 1.0) # Laranja quando avançando rápido
+	elif current_state.action_state == PlayerActionState.DashingBack:
+		arrow_color = Color(0.4, 0.4, 1.0, 1.0) # Azulado quando recuando
+		
+	draw_line(Vector2(center_x, head_y), Vector2(tip_x, head_y), arrow_color, 4.0)
+	draw_line(Vector2(tip_x, head_y), Vector2(tip_x - current_state.facing * 12, head_y - 10), arrow_color, 4.0)
+	draw_line(Vector2(tip_x, head_y), Vector2(tip_x - current_state.facing * 12, head_y + 10), arrow_color, 4.0)
 
 	_draw_charge_bar()
 	_draw_frame_bar()

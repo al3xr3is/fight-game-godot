@@ -67,6 +67,7 @@ static func update(player: PlayerState, input: PlayerInput, opponent: PlayerStat
 		PlayerActionState.Parry: _handle_parry(player)
 		PlayerActionState.Dizzy: _handle_dizzy(player)
 		PlayerActionState.Taunt: _handle_taunt(player)
+		PlayerActionState.ThrowTech: _handle_throw_tech(player)
 
 static func _is_under_attack(player: PlayerState, opponent: PlayerState) -> bool:
 	if opponent.action_state != PlayerActionState.Attacking: return false
@@ -442,4 +443,9 @@ static func _handle_taunt(player: PlayerState) -> void:
 		player.stamina_attack = int(min(player.stamina_attack + 5, 1000))
 		player.stamina_defense = int(min(player.stamina_defense + 5, 1000))
 	else:
+		_change_state(player, PlayerActionState.Idle)
+
+static func _handle_throw_tech(player: PlayerState) -> void:
+	# Tech animation and recovery lasts 20 frames before they can act again
+	if player.frame_in_state >= 20:
 		_change_state(player, PlayerActionState.Idle)

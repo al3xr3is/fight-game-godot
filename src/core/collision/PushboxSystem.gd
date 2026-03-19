@@ -58,7 +58,7 @@ static func _is_advancing(p: PlayerState) -> bool:
 static func _apply_tackle(attacker: PlayerState, defender: PlayerState, state: GameState) -> void:
 	if not defender.is_on_ground: return # So tackle se estiver no chao
 	
-	var defense = CollisionSystem.evaluate_defense(defender, "MID")
+	var defense = CollisionSystem.evaluate_defense(defender, attacker.x, "MID")
 	var push_force = FixedMath.to_fixed(10.0) # Aumentado de 3.0 para 10.0 pra jogar bem mais longe
 	
 	if defense == CollisionSystem.DefenseType.Parry:

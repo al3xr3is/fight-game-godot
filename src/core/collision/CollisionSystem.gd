@@ -8,26 +8,36 @@ enum DefenseType { None, Block, PerfectBlock, Parry }
 static func intersects(a: Rect2i, b: Rect2i) -> bool:
 	return a.intersects(b)
 
-static func evaluate_defense(defender: PlayerState, attack_level: String) -> int:
+static func evaluate_defense(defender: PlayerState, attacker_x: int, attack_level: String) -> int:
 	if not defender.last_input: return DefenseType.None
 	
 	var input_dir = defender.last_input.direction
 	
-	# A MainGame.gd já mapeia as direções pra serem Relativas (Forward é sempre pra frente da cara, Back é sempre pras costas).
-	# Portanto, não precisamos inverter nada baseado no facing aqui.
+	var attacker_is_behind = false
+	if defender.facing == 1 and attacker_x < defender.x:
+		attacker_is_behind = true
+	elif defender.facing == -1 and attacker_x > defender.x:
+		attacker_is_behind = true
+	
+	var d_fwd = Direction.Back if attacker_is_behind else Direction.Forward
+	var d_upfwd = Direction.UpBack if attacker_is_behind else Direction.UpForward
+	var d_dnfwd = Direction.DownBack if attacker_is_behind else Direction.DownForward
+	var d_back = Direction.Forward if attacker_is_behind else Direction.Back
+	var d_upback = Direction.UpForward if attacker_is_behind else Direction.UpBack
+	var d_dnback = Direction.DownForward if attacker_is_behind else Direction.DownBack
 	
 	var parry_dirs = []
 	var perf_dirs = []
 	
 	if attack_level == "OVERHEAD":
-		parry_dirs = [Direction.Forward, Direction.UpForward]
-		perf_dirs = [Direction.Back, Direction.UpBack]
+		parry_dirs = [d_fwd, d_upfwd]
+		perf_dirs = [d_back, d_upback]
 	elif attack_level == "LOW":
-		parry_dirs = [Direction.DownForward]
-		perf_dirs = [Direction.DownBack]
+		parry_dirs = [d_dnfwd]
+		perf_dirs = [d_dnback]
 	else: # HIGH or MID
-		parry_dirs = [Direction.Forward, Direction.DownForward, Direction.UpForward]
-		perf_dirs = [Direction.Back, Direction.DownBack, Direction.UpBack]
+		parry_dirs = [d_fwd, d_dnfwd, d_upfwd]
+		perf_dirs = [d_back, d_dnback, d_upback]
 		
 	var parry_window = 7
 	var perfect_block_window = 7
@@ -39,8 +49,8 @@ static func evaluate_defense(defender: PlayerState, attack_level: String) -> int
 		return DefenseType.PerfectBlock
 		
 	# Bloco Normal segurando o botão
-	var is_blocking_high = input_dir in [Direction.Back, Direction.UpBack]
-	var is_blocking_low = input_dir == Direction.DownBack
+	var is_blocking_high = input_dir in [d_back, d_upback]
+	var is_blocking_low = input_dir == d_dnback
 	
 	var is_valid_block = false
 	if attack_level == "OVERHEAD":
@@ -73,10 +83,33 @@ static func _resolve_hitboxes(hitboxes: Array[Rect2i], defender: PlayerState, at
 			if attacker.current_move and attacker.current_move.is_throw:
 				var grabbable_states = [PlayerActionState.Idle, PlayerActionState.Walking, PlayerActionState.Crouching, PlayerActionState.Blocking, PlayerActionState.RunStop, PlayerActionState.Parry]
 				if defender.action_state in grabbable_states:
+					var is_teching = false
+					if defender.current_move and defender.current_move.is_throw:
+						is_teching = true
+					else:
+						var tech_win = min(defender.input_buffer.history.size(), 7)
+						for i in range(tech_win):
+							var inp = defender.input_buffer.history[i].input
+							if inp.punch and inp.kick:
+								is_teching = true
+								break
+					
+					if is_teching:
+						PlayerStateMachine._change_state(defender, PlayerActionState.ThrowTech)
+						PlayerStateMachine._change_state(attacker, PlayerActionState.ThrowTech)
+						state.hitstop_frames = 15
+						defender.frame_in_state = 0
+						attacker.frame_in_state = 0
+						
+						# Empurra os dois de forma igual
+						var push = FixedMath.to_fixed(8.0)
+						attacker.velocity_x = -push if attacker.facing == 1 else push
+						defender.velocity_x = push if attacker.facing == 1 else -push
+						break # Throw tech realizado com sucesso
+						
 					PlayerStateMachine._change_state(defender, PlayerActionState.KnockedDown)
 					defender.health -= attacker.current_move.damage
 					state.hitstop_frames = 15
-					
 					defender.velocity_y = FixedMath.to_fixed(-12.0)
 					
 					var is_back_throw = attacker.current_move.name.begins_with("BACKTHROW")
@@ -107,7 +140,7 @@ static func _resolve_hitboxes(hitboxes: Array[Rect2i], defender: PlayerState, at
 					
 			# Avalia intenção e viabilidade da defesa contra a altura do ataque
 			var level = attacker.current_move.attack_level if attacker.current_move else "HIGH"
-			var defense = evaluate_defense(defender, level)
+			var defense = evaluate_defense(defender, attacker.x, level)
 			
 			if defense == DefenseType.Block:
 				var cost = 100
@@ -169,8 +202,7 @@ static func _resolve_hitboxes(hitboxes: Array[Rect2i], defender: PlayerState, at
 				attacker.last_attack_blocked = true
 				
 				var push_force = FixedMath.to_fixed(1.5 * push_mod)
-				attacker.velocity_x = -push_force if attacker.facing == 1 else push_force
-				defender.velocity_x = push_force if attacker.facing == 1 else -push_force
+				_apply_pushback(attacker, defender, push_force)
 				
 			else:
 				# Normal Hit
@@ -236,8 +268,7 @@ static func _resolve_hitboxes(hitboxes: Array[Rect2i], defender: PlayerState, at
 				elif attacker.current_attack_strength == "STRONG": push_mod = 4.0
 				
 				var push_force = FixedMath.to_fixed(1.0 * push_mod)
-				attacker.velocity_x = -push_force if attacker.facing == 1 else push_force
-				defender.velocity_x = push_force if attacker.facing == 1 else -push_force
+				_apply_pushback(attacker, defender, push_force)
 				
 				if not defender.is_on_ground:
 					defender.jump_velocity_x = defender.velocity_x
@@ -273,7 +304,7 @@ static func _resolve_projectiles(state: GameState) -> void:
 			proj.active = false
 
 static func _apply_projectile_hit(proj: ProjectileState, defender: PlayerState, state: GameState) -> void:
-	var defense = evaluate_defense(defender, "MID")
+	var defense = evaluate_defense(defender, proj.x, "MID")
 	
 	if defense == DefenseType.Block:
 		defender.stamina_defense -= 100
@@ -321,3 +352,25 @@ static func _apply_projectile_hit(proj: ProjectileState, defender: PlayerState, 
 			defender.combo_count = 0
 			
 		defender.frame_advantage = -defender.hitstun_frames
+
+static func _apply_pushback(attacker: PlayerState, defender: PlayerState, base_push: int) -> void:
+	var def_push = base_push if attacker.facing == 1 else -base_push
+	var att_push = -base_push if attacker.facing == 1 else base_push
+	
+	# Checa se o defender não pode andar para trás (Corner Pushback)
+	var left_wall = FixedMath.to_fixed(70.0) # pouca margem da parede lógica
+	var right_wall = FixedMath.to_fixed(1210.0)
+	
+	var is_cornered = false
+	if defender.x <= left_wall and def_push < 0:
+		is_cornered = true
+	elif defender.x >= right_wall and def_push > 0:
+		is_cornered = true
+		
+	if is_cornered:
+		# Transfere fisicamente o empurrão do defensor para o atacante
+		att_push += (-def_push)
+		def_push = 0
+		
+	attacker.velocity_x = att_push
+	defender.velocity_x = def_push

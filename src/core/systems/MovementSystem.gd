@@ -101,6 +101,9 @@ static func apply_horizontal(player: PlayerState, input: PlayerInput) -> void:
 				   player.action_state != PlayerActionState.Attacking and \
 				   player.action_state != PlayerActionState.Charging and \
 				   player.action_state != PlayerActionState.Crouching and \
+				   player.action_state != PlayerActionState.ThrowTech and \
+				   player.action_state != PlayerActionState.Dizzy and \
+				   player.action_state != PlayerActionState.Taunt and \
 				   player.guardstun_frames <= 0
 
 	var target_velocity = 0
@@ -236,9 +239,30 @@ static func apply_jump_sustain(player: PlayerState) -> void:
 	player.jump_hold_frames += 1
 
 static func update_facing(p1: PlayerState, p2: PlayerState) -> void:
-	if p1.x < p2.x:
-		p1.facing = 1
-		p2.facing = -1
-	elif p1.x > p2.x:
-		p1.facing = -1
-		p2.facing = 1
+	_update_single_facing(p1, p2)
+	_update_single_facing(p2, p1)
+
+static func _update_single_facing(player: PlayerState, opponent: PlayerState) -> void:
+	# Só vira se estiver no chão e em estados que permitem rotacionar
+	if not player.is_on_ground: return
+	
+	if player.action_state in [
+		PlayerActionState.Attacking, 
+		PlayerActionState.Hitstun, 
+		PlayerActionState.Blocking, 
+		PlayerActionState.KnockedDown,
+		PlayerActionState.Wakeup,
+		PlayerActionState.DashingBack,
+		PlayerActionState.DashingForward,
+		PlayerActionState.Dizzy,
+		PlayerActionState.RunStop,
+		PlayerActionState.Running,
+		PlayerActionState.ThrowTech
+	]: return
+	
+	if player.guardstun_frames > 0: return
+	
+	if player.x < opponent.x:
+		player.facing = 1
+	elif player.x > opponent.x:
+		player.facing = -1

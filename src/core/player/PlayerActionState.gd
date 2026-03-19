@@ -17,5 +17,6 @@ enum {
 	Wakeup,
 	Parry,
 	Dizzy,
-	Taunt
+	Taunt,
+	ThrowTech
 }

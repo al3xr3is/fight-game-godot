@@ -53,3 +53,16 @@ func check_just_pressed(dirs: Array, window: int) -> bool:
 			if i + 1 < history.size() and not (history[i+1].relative_dir in dirs):
 				return true
 	return false
+
+func to_dict() -> Dictionary:
+	var h = []
+	for item in history:
+		h.append({"i": item.input.to_dict(), "r": item.relative_dir})
+	return {"h": h}
+
+func from_dict(d: Dictionary) -> void:
+	history.clear()
+	for item in d["h"]:
+		var pi = PlayerInput.new()
+		pi.from_dict(item["i"])
+		history.append({"input": pi, "relative_dir": item["r"]})
